@@ -1,0 +1,601 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="using:UmlModeler.Core"
+        xmlns:diagram="using:UmlModeler.Diagramming"
+        x:Class="UmlModeler.MainWindow"
+        Title="UML Modeler" Width="1360" Height="820"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <core:EnumDisplayConverter x:Key="EnumDisplay"/>
+        <DataTemplate x:Key="EnumItemTemplate">
+            <TextBlock Text="{Binding Converter={StaticResource EnumDisplay}}"/>
+        </DataTemplate>
+        <DataTemplate x:Key="NamedItemTemplate">
+            <TextBlock Text="{Binding Name}"/>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="TextBlock.FieldLabel">
+            <Setter Property="Margin" Value="0,6,0,2"/>
+            <Setter Property="Foreground" Value="#444"/>
+        </Style>
+        <Style Selector="TextBlock.PanelTitle">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style Selector="TextBlock.Hint">
+            <Setter Property="Foreground" Value="Gray"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,2,0,4"/>
+        </Style>
+        <Style Selector="TextBlock.Error">
+            <Setter Property="Foreground" Value="DarkRed"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style Selector="TextBlock.GroupHeader">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="6,4,6,2"/>
+        </Style>
+        <Style Selector="TextBlock.ColumnHeader">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#666"/>
+        </Style>
+        <Style Selector="Border.Group">
+            <Setter Property="BorderBrush" Value="#D0D0D0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Margin" Value="2"/>
+        </Style>
+        <Style Selector="Border.ToolBar">
+            <Setter Property="Background" Value="#F3F3F3"/>
+            <Setter Property="BorderBrush" Value="#DDDDDD"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="4,2"/>
+        </Style>
+        <Style Selector="Border.ToolBar Button">
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.ToolBar RadioButton">
+            <Setter Property="Margin" Value="2,0,6,0"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="StackPanel.Panel Button">
+            <Setter Property="Padding" Value="8,3"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <!-- ===================== Menü ===================== -->
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="_Fájl">
+                <MenuItem Header="_Új modell" InputGesture="Ctrl+N" Click="New_Click"/>
+                <MenuItem Header="_Megnyitás..." InputGesture="Ctrl+O" Click="Open_Click"/>
+                <MenuItem Header="_Mentés" InputGesture="Ctrl+S" Click="Save_Click"/>
+                <MenuItem Header="Mentés m_ásként..." Click="SaveAs_Click"/>
+                <Separator/>
+                <MenuItem Header="Diagram exportálása _PNG képbe..." Click="ExportPng_Click"/>
+                <MenuItem Header="Exportálás _XMI-be (UML csere)..." Click="ExportXmi_Click"/>
+                <Separator/>
+                <MenuItem Header="_Kilépés" Click="Exit_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Szerkesztés">
+                <MenuItem x:Name="UndoMenuItem" Header="_Visszavonás" InputGesture="Ctrl+Z" Click="Undo_Click"/>
+                <MenuItem x:Name="RedoMenuItem" Header="Ú_jra" InputGesture="Ctrl+Y" Click="Redo_Click"/>
+                <Separator/>
+                <MenuItem Header="Kijelölt elem _törlése" InputGesture="Delete" Click="Delete_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Modell">
+                <MenuItem Header="Új _állapotgép" InputGesture="Ctrl+T" Click="NewStateMachine_Click"/>
+                <MenuItem Header="Új _szekvenciadiagram" InputGesture="Ctrl+E" Click="NewSequence_Click"/>
+                <MenuItem Header="Új a_ktivitásdiagram" InputGesture="Ctrl+R" Click="NewActivity_Click"/>
+                <MenuItem Header="Aktív diagram _törlése" Click="DeleteDiagram_Click"/>
+                <Separator/>
+                <MenuItem Header="Modell _ellenőrzése (audit)" InputGesture="F7" Click="Validate_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Kód">
+                <MenuItem Header="C# kód _előnézete (kijelölt osztály / aktív állapotgép)" InputGesture="F5" Click="PreviewCode_Click"/>
+                <MenuItem Header="C# kód _generálása mappába..." Click="GenerateCode_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Súgó">
+                <MenuItem Header="_Használat" InputGesture="F1" Click="Help_Click"/>
+                <MenuItem Header="_Névjegy" Click="About_Click"/>
+            </MenuItem>
+        </Menu>
+
+        <!-- ===================== Eszköztár ===================== -->
+        <Border DockPanel.Dock="Top" Classes="ToolBar">
+            <WrapPanel Orientation="Horizontal">
+                <Button x:Name="UndoButton" Content="↶ Vissza" ToolTip.Tip="Visszavonás (Ctrl+Z)" Click="Undo_Click"/>
+                <Button x:Name="RedoButton" Content="↷ Újra" ToolTip.Tip="Újra (Ctrl+Y)" Click="Redo_Click"/>
+                <Button x:Name="DeleteButton" Content="✕ Törlés" Foreground="#B00020" IsEnabled="False"
+                        ToolTip.Tip="A kijelölt elem (osztály, kapcsolat, állapot, átmenet, üzenet, csomópont…) törlése (Delete). Visszavonható: Ctrl+Z."
+                        Click="Delete_Click"/>
+                <Rectangle Width="1" Fill="#CCCCCC" Margin="6,3"/>
+                <Button Content="+ Állapotgép" ToolTip.Tip="Új állapotgép új fülön (Ctrl+T). Ha egy osztály ki van jelölve, ahhoz tartozik majd." Click="NewStateMachine_Click"/>
+                <Button Content="+ Szekvencia" ToolTip.Tip="Új szekvenciadiagram új fülön (Ctrl+E). Ha egy osztály ki van jelölve, életvonalként rákerül." Click="NewSequence_Click"/>
+                <Button Content="+ Aktivitás" ToolTip.Tip="Új aktivitásdiagram új fülön (Ctrl+R). Ha egy osztály ki van jelölve, ahhoz tartozik majd." Click="NewActivity_Click"/>
+                <Rectangle Width="1" Fill="#CCCCCC" Margin="6,3"/>
+                <Button Content="Ellenőrzés" ToolTip.Tip="Modell ellenőrzése (F7)" Click="Validate_Click"/>
+                <Button Content="C# kód" ToolTip.Tip="Kód előnézete (F5)" Click="PreviewCode_Click"/>
+            </WrapPanel>
+        </Border>
+
+        <!-- ===================== Állapotsor ===================== -->
+        <Border DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#DDDDDD" BorderThickness="0,1,0,0" Padding="6,3">
+            <TextBlock x:Name="StatusText" Text="Kész."/>
+        </Border>
+
+        <!-- ===================== Munkaterület ===================== -->
+        <Grid ColumnDefinitions="240,5,*,5,380" RowDefinitions="*,5,140">
+
+            <!-- Modellböngésző -->
+            <Border Grid.Row="0" Grid.Column="0" Classes="Group">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="GroupHeader" Text="Modellböngésző"/>
+                    <TreeView x:Name="ModelTree" SelectionChanged="ModelTree_SelectionChanged"/>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Row="0" Grid.Column="1" ResizeDirection="Columns" Background="#EEEEEE"/>
+
+            <!-- Diagramok fülekre bontva: az első az osztálydiagram, utána a többi diagram -->
+            <TabControl x:Name="EditorTabs" Grid.Row="0" Grid.Column="2" Margin="2" Padding="0"
+                        SelectionChanged="EditorTabs_SelectionChanged">
+                <TabItem x:Name="ClassDiagramTab" Header="Osztálydiagram">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Classes="ToolBar">
+                            <WrapPanel Orientation="Horizontal">
+                                <RadioButton x:Name="SelectModeButton" GroupName="ClassMode" Tag="Select" IsChecked="True"
+                                             Content="Kijelölés" ToolTip.Tip="Kijelölés és mozgatás (Esc)" IsCheckedChanged="Mode_Checked"/>
+                                <Rectangle Width="1" Fill="#CCCCCC" Margin="4,3"/>
+                                <RadioButton GroupName="ClassMode" Tag="Class:Class" Content="Osztály" ToolTip.Tip="Új osztály" IsCheckedChanged="Mode_Checked"/>
+                                <RadioButton GroupName="ClassMode" Tag="Class:AbstractClass" Content="Absztrakt" ToolTip.Tip="Új absztrakt osztály" IsCheckedChanged="Mode_Checked"/>
+                                <RadioButton GroupName="ClassMode" Tag="Class:Interface" Content="Interfész" ToolTip.Tip="Új interfész" IsCheckedChanged="Mode_Checked"/>
+                                <RadioButton GroupName="ClassMode" Tag="Class:Enumeration" Content="Enum" ToolTip.Tip="Új felsorolás" IsCheckedChanged="Mode_Checked"/>
+                                <Rectangle Width="1" Fill="#CCCCCC" Margin="4,3"/>
+                                <RadioButton GroupName="ClassMode" Tag="Rel:Association" Content="Asszociáció" ToolTip.Tip="Asszociáció: forrás → cél (önmagára is húzható)" IsCheckedChanged="Mode_Checked"/>
+                                <RadioButton GroupName="ClassMode" Tag="Rel2:Association" Content="⟷ Kétirányú" ToolTip.Tip="Kétirányú asszociáció: A ⟷ B (mindkét irányban navigálható)" IsCheckedChanged="Mode_Checked"/>
+                                <RadioButton GroupName="ClassMode" Tag="Rel:Generalization" Content="Öröklés" ToolTip.Tip="Öröklés: leszármazott → ős" IsCheckedChanged="Mode_Checked"/>
+                                <RadioButton GroupName="ClassMode" Tag="Rel:Realization" Content="Megvalósítás" ToolTip.Tip="Megvalósítás: osztály → interfész" IsCheckedChanged="Mode_Checked"/>
+                                <RadioButton GroupName="ClassMode" Tag="Rel:Aggregation" Content="Aggregáció" ToolTip.Tip="Aggregáció: egész → rész" IsCheckedChanged="Mode_Checked"/>
+                                <RadioButton GroupName="ClassMode" Tag="Rel:Composition" Content="Kompozíció" ToolTip.Tip="Kompozíció: egész → rész" IsCheckedChanged="Mode_Checked"/>
+                                <RadioButton GroupName="ClassMode" Tag="Rel:Dependency" Content="Függőség" ToolTip.Tip="Függőség: használó → használt" IsCheckedChanged="Mode_Checked"/>
+                            </WrapPanel>
+                        </Border>
+                        <Border BorderBrush="#CCCCCC" BorderThickness="1">
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <diagram:DiagramCanvas x:Name="DiagramView" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                            </ScrollViewer>
+                        </Border>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+
+            <GridSplitter Grid.Row="0" Grid.Column="3" ResizeDirection="Columns" Background="#EEEEEE"/>
+
+            <!-- Tulajdonságok -->
+            <Border Grid.Row="0" Grid.Column="4" Classes="Group">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="GroupHeader" Text="Tulajdonságok"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="6" Classes="Panel">
+
+                            <!-- Modell (nincs kijelölés) -->
+                            <StackPanel x:Name="ModelPanel">
+                                <TextBlock Text="Modell" Classes="PanelTitle"/>
+                                <TextBlock Text="Modell neve (a generált kód névtere):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Name, Mode=TwoWay}"/>
+                                <TextBlock x:Name="ModelStatsText" Classes="Hint" Margin="0,8,0,0"/>
+                                <TextBlock Classes="Hint" Margin="0,12,0,0"
+                                           Text="Jelölj ki egy osztályt vagy kapcsolatot a diagramon a tulajdonságai szerkesztéséhez. Új elemet az eszköztár gombjaival hozhatsz létre."/>
+                            </StackPanel>
+
+                            <!-- Osztály -->
+                            <StackPanel x:Name="ClassPanel" IsVisible="False">
+                                <TextBlock Text="Osztály" Classes="PanelTitle"/>
+
+                                <TextBlock Text="Név:" Classes="FieldLabel"/>
+                                <TextBox x:Name="ClassNameBox" Text="{Binding Name, Mode=TwoWay}"/>
+
+                                <TextBlock Text="Fajta:" Classes="FieldLabel"/>
+                                <ComboBox x:Name="ClassKindCombo" ItemsSource="{x:Static core:UmlFormat.ClassKinds}"
+                                          SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                          ItemTemplate="{StaticResource EnumItemTemplate}"
+                                          SelectionChanged="ClassKind_SelectionChanged"/>
+
+                                <TextBlock Text="Dokumentáció:" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Documentation, Mode=TwoWay}"
+                                         AcceptsReturn="True" TextWrapping="Wrap" Height="54"/>
+
+                                <TextBlock x:Name="InterfaceAttributeHint" Classes="Hint" IsVisible="False" Margin="0,8,0,0"
+                                           Text="Interfésznek nem lehet attribútuma (az UML és a C# szerint is csak műveleteket ír elő). Állapot helyett adj meg lekérdező műveletet, pl. „GetNev() : string”."/>
+                                <StackPanel x:Name="AttributesSection">
+                                    <TextBlock x:Name="AttributesLabel" Text="Attribútumok:" Classes="FieldLabel"/>
+                                    <Grid ColumnDefinitions="92,*,*,58,30,26" Margin="0,0,0,2">
+                                        <TextBlock Grid.Column="0" Text="Láth." Classes="ColumnHeader"/>
+                                        <TextBlock Grid.Column="1" Text="Név" Classes="ColumnHeader"/>
+                                        <TextBlock Grid.Column="2" Text="Típus" Classes="ColumnHeader"/>
+                                        <TextBlock Grid.Column="3" Text="Alapért." Classes="ColumnHeader"/>
+                                        <TextBlock Grid.Column="4" Text="Stat." Classes="ColumnHeader"/>
+                                    </Grid>
+                                    <ItemsControl x:Name="AttributesList" ItemsSource="{Binding Attributes}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid ColumnDefinitions="92,*,*,58,30,26" Margin="0,1">
+                                                    <ComboBox Grid.Column="0" ItemsSource="{x:Static core:UmlFormat.Visibilities}"
+                                                              SelectedItem="{Binding Visibility, Mode=TwoWay}"
+                                                              ItemTemplate="{StaticResource EnumItemTemplate}"/>
+                                                    <TextBox Grid.Column="1" Margin="2,0" Text="{Binding Name, Mode=TwoWay}"/>
+                                                    <AutoCompleteBox Grid.Column="2" Margin="2,0" FilterMode="StartsWith" MinimumPrefixLength="0"
+                                                                     ItemsSource="{Binding $parent[Window].TypeSuggestions}"
+                                                                     Text="{Binding Type, Mode=TwoWay}"/>
+                                                    <TextBox Grid.Column="3" Margin="2,0" Text="{Binding DefaultValue, Mode=TwoWay}"/>
+                                                    <CheckBox Grid.Column="4" HorizontalAlignment="Center" IsChecked="{Binding IsStatic, Mode=TwoWay}"/>
+                                                    <Button Grid.Column="5" Content="✕" Padding="4,1" ToolTip.Tip="Sor törlése" Classes="RowDelete"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="+ Attribútum" HorizontalAlignment="Left" Margin="0,4,0,0" Click="AddAttribute_Click"/>
+                                    <TextBlock Classes="Hint"
+                                               Text="A típus csak ismert típus lehet (beépített, a modell osztálya, pl. List&lt;Kurzus&gt;). Felsorolásnál csak a Név számít (literál)."/>
+                                </StackPanel>
+
+                                <TextBlock Text="Műveletek:" Classes="FieldLabel"/>
+                                <ItemsControl x:Name="OperationsList" ItemsSource="{Binding Operations}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#E4E4E4" BorderThickness="0,0,0,1" Padding="0,2">
+                                                <StackPanel Spacing="2">
+                                                    <Grid ColumnDefinitions="92,*,110,26">
+                                                        <ComboBox Grid.Column="0" ItemsSource="{x:Static core:UmlFormat.Visibilities}"
+                                                                  SelectedItem="{Binding Visibility, Mode=TwoWay}"
+                                                                  ItemTemplate="{StaticResource EnumItemTemplate}"/>
+                                                        <TextBox Grid.Column="1" Margin="2,0" Text="{Binding Name, Mode=TwoWay}" Watermark="név"/>
+                                                        <AutoCompleteBox Grid.Column="2" Margin="2,0" FilterMode="StartsWith" MinimumPrefixLength="0"
+                                                                         Watermark="visszatérés"
+                                                                         ItemsSource="{Binding $parent[Window].ReturnTypeSuggestions}"
+                                                                         Text="{Binding ReturnType, Mode=TwoWay}"/>
+                                                        <Button Grid.Column="3" Content="✕" Padding="4,1" ToolTip.Tip="Művelet törlése" Classes="RowDelete"/>
+                                                    </Grid>
+                                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                                        <TextBox Grid.Column="0" Text="{Binding Parameters, Mode=TwoWay}" Watermark="paraméterek, pl. int x, Kurzus k"/>
+                                                        <CheckBox Grid.Column="1" Content="Stat." Margin="6,0,0,0" IsChecked="{Binding IsStatic, Mode=TwoWay}"/>
+                                                        <CheckBox Grid.Column="2" Content="Abszt." Margin="6,0,0,0" IsChecked="{Binding IsAbstract, Mode=TwoWay}"/>
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="+ Művelet" HorizontalAlignment="Left" Margin="0,4,0,0" Click="AddOperation_Click"/>
+                                <TextBlock Classes="Hint" Text="Paraméterek C# formában, pl.: int x, List&lt;Kurzus&gt; kurzusok. A típusokat az ellenőrzés vizsgálja."/>
+                                <TextBlock x:Name="ClassErrorsText" Classes="Error" Margin="0,6,0,0"/>
+                            </StackPanel>
+
+                            <!-- Kapcsolat -->
+                            <StackPanel x:Name="RelationshipPanel" IsVisible="False">
+                                <TextBlock Text="Kapcsolat" Classes="PanelTitle"/>
+                                <TextBlock x:Name="RelationshipInfoText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="RelationshipHintText" Classes="Hint"/>
+
+                                <TextBlock Text="Fajta:" Classes="FieldLabel"/>
+                                <ComboBox ItemsSource="{x:Static core:UmlFormat.RelationshipKinds}"
+                                          SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                          ItemTemplate="{StaticResource EnumItemTemplate}"/>
+
+                                <TextBlock Text="Név (asszociációnál a generált mező neve):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Name, Mode=TwoWay}"/>
+
+                                <CheckBox x:Name="BidirectionalCheck" Content="Kétirányú (A ⟷ B, mindkét irányban navigálható)" Margin="0,8,0,0"
+                                          IsChecked="{Binding IsBidirectional, Mode=TwoWay}"/>
+
+                                <TextBlock Text="Forrásoldali multiplicitás:" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding SourceMultiplicity, Mode=TwoWay}"/>
+                                <TextBlock x:Name="SourceMultiplicityError" Classes="Error"/>
+
+                                <TextBlock Text="Céloldali multiplicitás (pl. 1, 0..1, 0..*):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding TargetMultiplicity, Mode=TwoWay}"/>
+                                <TextBlock x:Name="TargetMultiplicityError" Classes="Error"/>
+
+                                <Button Content="⇄ Irány megfordítása" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                        Click="ReverseRelationship_Click"/>
+                            </StackPanel>
+
+                            <!-- Állapotgép (a fülön nincs kijelölés) -->
+                            <StackPanel x:Name="StateMachinePanel" IsVisible="False">
+                                <TextBlock Text="Állapotgép" Classes="PanelTitle"/>
+                                <TextBlock Text="Név (a generált C# osztály neve):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Name, Mode=TwoWay}"/>
+
+                                <TextBlock Text="Kontextus osztály (amelynek a viselkedését leírja):" Classes="FieldLabel"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="✕" Width="30" Margin="4,0,0,0"
+                                            ToolTip.Tip="Kontextus törlése" Click="ClearContextClass_Click"/>
+                                    <ComboBox x:Name="ContextClassCombo" ItemTemplate="{StaticResource NamedItemTemplate}"
+                                              SelectionChanged="ContextClassCombo_SelectionChanged"/>
+                                </DockPanel>
+
+                                <CheckBox Content="Derékszögű vonalvezetés" Margin="0,10,0,0"
+                                          IsChecked="{Binding OrthogonalTransitions, Mode=TwoWay}"
+                                          ToolTip.Tip="Bekapcsolva az átmenetek vízszintes és függőleges szakaszokból állnak (mint a Modelióban)."/>
+
+                                <TextBlock x:Name="StateMachineStatsText" Classes="Hint" Margin="0,8,0,0"/>
+                                <TextBlock Classes="Hint" Margin="0,8,0,0"
+                                           Text="Új állapot: válaszd ki a fül eszköztárán a fajtáját, majd kattints a diagramra. Ha egy állapot belsejébe kattintasz, alállapot lesz belőle – így készül az összetett állapot. Egy meglévő állapotot másikba húzva is alállapottá teheted. Az állapotok jobb alsó sarkában lévő kék négyzettel átméretezhetők."/>
+                                <Button Content="Állapotgép törlése" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                        Click="DeleteDiagram_Click"/>
+                            </StackPanel>
+
+                            <!-- Állapot -->
+                            <StackPanel x:Name="StatePanel" IsVisible="False">
+                                <TextBlock Text="Állapot" Classes="PanelTitle"/>
+
+                                <TextBlock Text="Név:" Classes="FieldLabel"/>
+                                <TextBox x:Name="StateNameBox" Text="{Binding Name, Mode=TwoWay}"/>
+
+                                <TextBlock Text="Fajta:" Classes="FieldLabel"/>
+                                <ComboBox ItemsSource="{x:Static core:UmlFormat.StateKinds}"
+                                          SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                          ItemTemplate="{StaticResource EnumItemTemplate}"/>
+
+                                <CheckBox x:Name="StateVerticalCheck" Content="Függőleges sáv" Margin="0,8,0,0"
+                                          IsChecked="{Binding IsVertical, Mode=TwoWay}" ToolTip.Tip="A fork/join sáv elforgatása 90 fokkal."/>
+
+                                <StackPanel x:Name="StateRegionsPanel" Margin="0,8,0,0">
+                                    <TextBlock x:Name="StateRegionsText" Classes="FieldLabel"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Content="+ Régió" Click="AddRegion_Click"
+                                                ToolTip.Tip="Új párhuzamos (ortogonális) régió hozzáadása az állapot aljához."/>
+                                        <Button Content="− Régió" Click="RemoveRegion_Click"
+                                                ToolTip.Tip="Az utolsó régió megszüntetése (az elemei az előző régióba kerülnek)."/>
+                                    </StackPanel>
+                                    <TextBlock Classes="Hint"
+                                               Text="A párhuzamos régiók egyszerre aktívak; szaggatott vonal választja el őket. Egy állapotot a régió sávjába húzva tehetsz át másik régióba. Régiók közötti átmenethez fork/join-t használj."/>
+                                </StackPanel>
+
+                                <TextBlock x:Name="StateParentText" Classes="Hint" Margin="0,8,0,0"/>
+                                <Button x:Name="DetachStateButton" Content="↖ Kiemelés a szülő állapotból" HorizontalAlignment="Left"
+                                        Margin="0,2,0,0" Click="DetachState_Click"
+                                        ToolTip.Tip="Az állapot egy szinttel feljebb kerül (a szülője mellé)."/>
+
+                                <StackPanel x:Name="StateActionsPanel">
+                                    <TextBlock Text="entry – belépéskor:" Classes="FieldLabel"/>
+                                    <TextBox Text="{Binding EntryAction, Mode=TwoWay}"/>
+                                    <TextBlock Text="do – az állapotban:" Classes="FieldLabel"/>
+                                    <TextBox Text="{Binding DoActivity, Mode=TwoWay}"/>
+                                    <TextBlock Text="exit – kilépéskor:" Classes="FieldLabel"/>
+                                    <TextBox Text="{Binding ExitAction, Mode=TwoWay}"/>
+                                    <TextBlock Classes="Hint"
+                                               Text="Szabad szöveg is lehet (pl. „Harci zene van”). A kódgenerátor érvényes metódusnevet képez belőle, és üres virtuális metódust készít."/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Átmenet -->
+                            <StackPanel x:Name="TransitionPanel" IsVisible="False">
+                                <TextBlock Text="Átmenet" Classes="PanelTitle"/>
+                                <TextBlock x:Name="TransitionInfoText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+
+                                <TextBlock Text="Esemény (trigger):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Trigger, Mode=TwoWay}"/>
+                                <TextBlock Classes="Hint" Text="Üresen hagyva: befejeződési átmenet (belépés után azonnal végrehajtódik)."/>
+
+                                <TextBlock Text="Feltétel (guard):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Guard, Mode=TwoWay}"/>
+                                <TextBlock Classes="Hint" Text="Szabad szöveg (pl. „hp &gt; 0”, „Támadást választja”). Döntési pontnál az üres vagy „else” feltételű ág az egyéb ág."/>
+
+                                <TextBlock Text="Akció (effect):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Effect, Mode=TwoWay}"/>
+
+                                <Button Content="⇄ Irány megfordítása" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                        Click="ReverseTransition_Click"/>
+                            </StackPanel>
+
+                            <!-- Szekvenciadiagram (a fülön nincs kijelölés) -->
+                            <StackPanel x:Name="SequencePanel" IsVisible="False">
+                                <TextBlock Text="Szekvenciadiagram" Classes="PanelTitle"/>
+                                <TextBlock Text="Név:" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Name, Mode=TwoWay}"/>
+                                <TextBlock x:Name="SequenceStatsText" Classes="Hint" Margin="0,8,0,0"/>
+                                <TextBlock Classes="Hint" Margin="0,8,0,0"
+                                           Text="Életvonal: válaszd ki a fül eszköztárán, majd kattints a diagramra. Üzenet: kattints a küldő életvonalra azon a magasságon, ahová be akarod szúrni, majd a címzettre. Fragmens: kattints az első, majd az utolsó üzenetre. Az üzenetek sorrendje függőleges húzással is módosítható."/>
+                                <Button Content="Szekvenciadiagram törlése" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                        Click="DeleteDiagram_Click"/>
+                            </StackPanel>
+
+                            <!-- Életvonal -->
+                            <StackPanel x:Name="LifelinePanel" IsVisible="False">
+                                <TextBlock Text="Életvonal" Classes="PanelTitle"/>
+                                <TextBlock Text="Név (pl. h, kurzus1 – üresen hagyható):" Classes="FieldLabel"/>
+                                <TextBox x:Name="LifelineNameBox" Text="{Binding Name, Mode=TwoWay}"/>
+
+                                <TextBlock Text="Megjelenés:" Classes="FieldLabel"/>
+                                <ComboBox ItemsSource="{x:Static core:UmlFormat.LifelineKinds}"
+                                          SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                          ItemTemplate="{StaticResource EnumItemTemplate}"/>
+
+                                <TextBlock Text="Típus (osztály az osztálydiagramról):" Classes="FieldLabel"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="✕" Width="30" Margin="4,0,0,0"
+                                            ToolTip.Tip="Típus törlése" Click="ClearLifelineClass_Click"/>
+                                    <ComboBox x:Name="LifelineClassCombo" ItemTemplate="{StaticResource NamedItemTemplate}"
+                                              SelectionChanged="LifelineClassCombo_SelectionChanged"/>
+                                </DockPanel>
+                                <TextBlock Classes="Hint"
+                                           Text="Ha megadod a típust, az ellenőrzés figyeli, hogy a beérkező üzenetek létező műveletek-e. Az életvonal vízszintesen húzható."/>
+                            </StackPanel>
+
+                            <!-- Üzenet -->
+                            <StackPanel x:Name="MessagePanel" IsVisible="False">
+                                <TextBlock Text="Üzenet" Classes="PanelTitle"/>
+                                <TextBlock x:Name="MessageInfoText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+
+                                <TextBlock Text="Fajta:" Classes="FieldLabel"/>
+                                <ComboBox ItemsSource="{x:Static core:UmlFormat.MessageKinds}"
+                                          SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                          ItemTemplate="{StaticResource EnumItemTemplate}"/>
+
+                                <TextBlock x:Name="MessageNameLabel" Text="Művelet neve:" Classes="FieldLabel"/>
+                                <AutoCompleteBox x:Name="MessageNameBox" FilterMode="StartsWith" MinimumPrefixLength="0"
+                                                 Text="{Binding Name, Mode=TwoWay}"/>
+                                <TextBlock Classes="Hint"
+                                           Text="A lenyíló listában a címzett osztályának műveletei szerepelnek. Válasznál ide a visszaadott érték kerül."/>
+
+                                <TextBlock Text="Argumentumok:" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Arguments, Mode=TwoWay}"/>
+
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,0">
+                                    <Button Content="▲ Feljebb" Click="MoveMessageUp_Click"/>
+                                    <Button Content="▼ Lejjebb" Click="MoveMessageDown_Click"/>
+                                    <Button Content="⇄ Irány" Click="ReverseMessage_Click"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Kombinált fragmens -->
+                            <StackPanel x:Name="FragmentPanel" IsVisible="False">
+                                <TextBlock Text="Kombinált fragmens" Classes="PanelTitle"/>
+                                <TextBlock x:Name="FragmentInfoText" Classes="Hint"/>
+
+                                <TextBlock Text="Operátor:" Classes="FieldLabel"/>
+                                <ComboBox ItemsSource="{x:Static core:UmlFormat.FragmentKinds}"
+                                          SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                          ItemTemplate="{StaticResource EnumItemTemplate}"/>
+
+                                <TextBlock Text="Az 1. régió feltétele (őrfeltétel):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Condition, Mode=TwoWay}"/>
+
+                                <TextBlock Text="További régiók (operandusok):" Classes="FieldLabel"/>
+                                <Grid ColumnDefinitions="*,100,26" Margin="0,0,0,2">
+                                    <TextBlock Grid.Column="0" Text="Első üzenete" Classes="ColumnHeader"/>
+                                    <TextBlock Grid.Column="1" Text="Feltétel" Classes="ColumnHeader"/>
+                                </Grid>
+                                <ItemsControl x:Name="OperandsList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid ColumnDefinitions="*,100,26" Margin="0,1">
+                                                <ComboBox Grid.Column="0" ItemsSource="{Binding Choices}"
+                                                          SelectedItem="{Binding SelectedChoice, Mode=TwoWay}">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Label}"/>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                                <TextBox Grid.Column="1" Margin="2,0" Text="{Binding Operand.Guard, Mode=TwoWay}"/>
+                                                <Button Grid.Column="2" Content="✕" Padding="4,1" ToolTip.Tip="Régió törlése" Classes="RowDelete"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                                    <Button Content="+ Régió" Click="AddOperand_Click"
+                                            ToolTip.Tip="Új régió a keret alján (a következő még szabad üzenettől)."/>
+                                    <Button Content="− Régió" Click="RemoveOperand_Click"
+                                            ToolTip.Tip="Az utolsó régió törlése."/>
+                                </StackPanel>
+                                <TextBlock x:Name="OperandsHintText" Classes="Hint"
+                                           Text="A régiókat szaggatott vonal választja el. Alt: elágazás (pl. [szabad] / [else]), par: párhuzamosan futó szakaszok. Egy régió az „Első üzenete” oszlopban megadott üzenettel kezdődik."/>
+                            </StackPanel>
+
+                            <!-- Aktivitás (a fülön nincs kijelölés) -->
+                            <StackPanel x:Name="ActivityPanel" IsVisible="False">
+                                <TextBlock Text="Aktivitásdiagram" Classes="PanelTitle"/>
+                                <TextBlock Text="Név:" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Name, Mode=TwoWay}"/>
+
+                                <TextBlock Text="Kontextus osztály:" Classes="FieldLabel"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="✕" Width="30" Margin="4,0,0,0"
+                                            ToolTip.Tip="Kontextus törlése" Click="ClearActivityContext_Click"/>
+                                    <ComboBox x:Name="ActivityContextCombo" ItemTemplate="{StaticResource NamedItemTemplate}"
+                                              SelectionChanged="ActivityContextCombo_SelectionChanged"/>
+                                </DockPanel>
+
+                                <TextBlock x:Name="ActivityStatsText" Classes="Hint" Margin="0,8,0,0"/>
+                                <TextBlock Classes="Hint" Margin="0,8,0,0"
+                                           Text="Csomópont: válaszd ki a fül eszköztárán, majd kattints a diagramra. Folyam: kattints a forrás-, majd a célcsomópontra. Sáv (partíció): a „+ Sáv” gombbal; egy csomópont abba a sávba tartozik, amelyikbe a középpontja esik."/>
+                                <Button Content="Aktivitásdiagram törlése" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                        Click="DeleteDiagram_Click"/>
+                            </StackPanel>
+
+                            <!-- Aktivitás-csomópont -->
+                            <StackPanel x:Name="ActivityNodePanel" IsVisible="False">
+                                <TextBlock Text="Csomópont" Classes="PanelTitle"/>
+                                <TextBlock Text="Név (akciónál a tevékenység leírása):" Classes="FieldLabel"/>
+                                <TextBox x:Name="ActivityNodeNameBox" Text="{Binding Name, Mode=TwoWay}"/>
+
+                                <TextBlock Text="Fajta:" Classes="FieldLabel"/>
+                                <ComboBox ItemsSource="{x:Static core:UmlFormat.ActivityNodeKinds}"
+                                          SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                          ItemTemplate="{StaticResource EnumItemTemplate}"/>
+                                <CheckBox x:Name="ActivityVerticalCheck" Content="Függőleges sáv (elforgatás)" Margin="0,8,0,0"
+                                          IsChecked="{Binding IsVertical, Mode=TwoWay}" ToolTip.Tip="A fork/join sáv elforgatása 90 fokkal."/>
+                                <TextBlock x:Name="ActivityNodeInfoText" Classes="Hint" Margin="0,8,0,0"/>
+                            </StackPanel>
+
+                            <!-- Folyam -->
+                            <StackPanel x:Name="FlowPanel" IsVisible="False">
+                                <TextBlock Text="Folyam" Classes="PanelTitle"/>
+                                <TextBlock x:Name="FlowInfoText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+
+                                <TextBlock Text="Fajta:" Classes="FieldLabel"/>
+                                <ComboBox ItemsSource="{x:Static core:UmlFormat.ActivityFlowKinds}"
+                                          SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                          ItemTemplate="{StaticResource EnumItemTemplate}"/>
+                                <TextBlock Classes="Hint" Text="Objektumfolyam: objektum (adat) áramlik a csomópontok között – objektumcsomóponthoz kötelező. A diagramon szaggatott vonal."/>
+
+                                <TextBlock Text="Feltétel (guard):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Guard, Mode=TwoWay}"/>
+                                <TextBlock Classes="Hint" Text="Döntésből induló ágaknál kötelező, pl. „van szabad hely” vagy „else”."/>
+
+                                <TextBlock Text="Név (nem kötelező):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Name, Mode=TwoWay}"/>
+
+                                <Button Content="⇄ Irány megfordítása" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                        Click="ReverseFlow_Click"/>
+                            </StackPanel>
+
+                            <!-- Partíció (úszósáv) -->
+                            <StackPanel x:Name="PartitionPanel" IsVisible="False">
+                                <TextBlock Text="Partíció (úszósáv)" Classes="PanelTitle"/>
+                                <TextBlock Text="Név (szereplő vagy szervezeti egység):" Classes="FieldLabel"/>
+                                <TextBox Text="{Binding Name, Mode=TwoWay}"/>
+
+                                <TextBlock Text="Szélesség (képpont):" Classes="FieldLabel"/>
+                                <TextBox x:Name="PartitionWidthBox" LostFocus="PartitionWidthBox_LostFocus" KeyDown="PartitionWidthBox_KeyDown"
+                                         ToolTip.Tip="Legalább 80. Az érték Enterre vagy a mező elhagyásakor lép életbe."/>
+
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,0">
+                                    <Button Content="◀ Balra" Click="MovePartitionLeft_Click"/>
+                                    <Button Content="Jobbra ▶" Click="MovePartitionRight_Click"/>
+                                </StackPanel>
+                                <TextBlock Classes="Hint" Margin="0,8,0,0"
+                                           Text="A sáv törlésekor a benne lévő csomópontok megmaradnak."/>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" ResizeDirection="Rows" Background="#EEEEEE"/>
+
+            <!-- Audit -->
+            <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="5" Classes="Group">
+                <DockPanel>
+                    <TextBlock x:Name="AuditHeader" DockPanel.Dock="Top" Classes="GroupHeader" Text="Ellenőrzés (audit)"/>
+                    <ListBox x:Name="AuditList" DoubleTapped="AuditList_DoubleTapped"
+                             ToolTip.Tip="Dupla kattintás: az érintett elem kijelölése"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>
